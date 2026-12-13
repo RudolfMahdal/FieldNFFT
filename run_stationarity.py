@@ -7,7 +7,10 @@ from src.validation import make_pairs, make_bins, empirical_variogram
 from src.stationarity import stationarity_report
 
 COMPS = ["xx", "yy", "zz", "xy", "xz", "yz"]
-
+from src.config import SCHEMA, GROUP, zarr_url, plot_dir, dataset_from_args
+name = dataset_from_args()
+out_dir = plot_dir(name, "stationarity")
+ZARR_URL = zarr_url(name)
 
 def exp_variogram(h: np.ndarray, sill: float, l_c: float) -> np.ndarray:
     """Theoretical exponential variogram: gamma(h) = sill * (1 - exp(-h / l_c))."""
@@ -15,18 +18,12 @@ def exp_variogram(h: np.ndarray, sill: float, l_c: float) -> np.ndarray:
 
 
 def main():
-    ZARR_URL = "s3://random-tensor-fields/homogenization_sampling_01.zarr"
-    SCHEMA, GROUP = "data_schema.yaml", "tensors"
-    
     # 1. Load data and split
     print("Loading data...")
     d = load_split_data(ZARR_URL, SCHEMA, GROUP, val_fraction=0.3, seed=42)
     z = d.z_train  # normalized data: (S, M, 6)
     x, L, w = domain_setup(d.barycenters)
     
-    out_dir = os.path.join("plots", "stationarity")
-    os.makedirs(out_dir, exist_ok=True)
-
     print("\n" + "=" * 65)
     print("PART 1: STATIONARITY TEST ON RAW (UNNORMALIZED) DATA")
     print("=" * 65)

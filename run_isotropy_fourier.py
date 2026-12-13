@@ -5,18 +5,17 @@ import numpy as np
 from src.data import load_split_data, domain_setup
 from src.isotropy import compute_directional_spectra, test_fourier_normality
 
-ZARR_URL = "s3://random-tensor-fields/homogenization_sampling_01.zarr"
-SCHEMA, GROUP = "data_schema.yaml", "tensors"
 
+from src.config import SCHEMA, GROUP, zarr_url, plot_dir, dataset_from_args
+
+name = dataset_from_args()
+out_dir = plot_dir(name, "isotropy_fourier")
+ZARR_URL = zarr_url(name)
 
 def main():
     print("Loading data...")
     d = load_split_data(ZARR_URL, SCHEMA, GROUP, val_fraction=0.3, seed=42)
     x, L, w = domain_setup(d.barycenters)
-    
-    out_dir = os.path.join("plots", "isotropy_fourier")
-    os.makedirs(out_dir, exist_ok=True)
-    
     # --- Isotropy Test ---
     print("\n=== DIRECTIONAL SPECTRA (ISOTROPY TEST) ===")
     k_axis, spec_x, spec_y, spec_z = compute_directional_spectra(x, d.z_train, w, L, N_freq=64)
