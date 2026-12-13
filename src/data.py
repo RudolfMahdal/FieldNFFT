@@ -9,9 +9,10 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.spatial import cKDTree
+from src.config import canonical_perm
 
 from src.tensor_funcs import comps_to_matrix, tensor_to_vector, normalize
-
+    
 
 @dataclass
 class SplitData:
@@ -63,11 +64,12 @@ def load_split_data(zarr_url, schema, group, val_fraction=0.3, seed=0) -> SplitD
     setup_environment(zarr_url)
     ds = load_fuse(schema, group)
     ds_valid = ds.where((ds.return_code == 0).compute(), drop=True)
-    
+
     cond_comps = ds_valid.conductivity.transpose("sample_id", "el_id", "tensor_comp").values
+    cond_comps = cond_comps[..., canonical_perm(zarr_url)]   # stored order -> xx,yy,zz,xy,xz,yz
     barycenters = ds.el_barycenter.transpose("el_id", "xyz").values
     print(f"Valid samples found: {len(cond_comps)}")
-    
+
     return build_split_data(barycenters, cond_comps, val_fraction, seed)
 
 
