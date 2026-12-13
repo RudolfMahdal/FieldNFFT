@@ -7,11 +7,11 @@ from src.validation import (generate_ensemble, variogram_report,
                             make_pairs, make_bins, empirical_variogram)
 
 def main():
-    ZARR_URL = "s3://random-tensor-fields/homogenization_sampling_01.zarr"
-    SCHEMA, GROUP = "data_schema.yaml", "tensors"
-    N_FREQ, N_REAL, VAL_FRACTION, SEED = 64, 40, 0.3, 7
-
-    plot_dir = os.path.join("plots", ZARR_URL.split("/")[-1], "validation")
+    from src.config import SCHEMA, GROUP, zarr_url, plot_dir, dataset_from_args
+    name = dataset_from_args()
+    out_dir = plot_dir(name, "validation")
+    ZARR_URL = zarr_url(name)
+    N_FREQ, N_REAL, VAL_FRACTION, SEED = 64, 200, 0.3, 42
 
     print(f"Loading data from {ZARR_URL}...")
     d = load_split_data(ZARR_URL, SCHEMA, GROUP, VAL_FRACTION, SEED)
@@ -36,25 +36,40 @@ def main():
     i, j, dist = make_pairs(d.barycenters)
     bins = make_bins(dist)
     g_tr, cnt = empirical_variogram(d.z_train, i, j, dist, bins)
-    g_sy = np.mean([empirical_variogram(z, i, j, dist, bins)[0] for z in z_synth], axis=0)
-    k0 = int(np.flatnonzero(cnt > 0)[0])         # first non-empty bin
-    tau = np.clip(g_tr[k0] - g_sy[k0], 0.0, None)  # (6,) nugget variance per component
+    z_smooth = z_synth                                  # coupled smooth part
+    g_sy = np.mean([empirical_variogram(z, i, j, dist, bins)[0] for z in z_smooth], axis=0)
+    k0 = int(np.flatnonzero(cnt > 0)[0])
+    tau = np.clip((g_tr[k0] - g_sy[k0]) / (1.0 - g_sy[k0]), 0.0, 0.9)
     print(f"  nugget tau per component (bin {k0}):", np.round(tau, 3))
-    
+
     rng = np.random.default_rng(123)
-    z_synth = z_synth + rng.standard_normal(z_synth.shape) * np.sqrt(tau)
+    eps = rng.standard_normal(z_smooth.shape) @ L_matrix.T   # coupled nugget
+    z_synth = np.sqrt(1.0 - tau) * z_smooth + np.sqrt(tau) * eps
     
     print("Computing variograms and comparing with validation data...")
-    _, _, _, _, m = variogram_report(d.z_train, d.z_val, z_synth, d.barycenters, plot_dir)
+    from src.spectral import mean_periodogram, radial_profile
+
+    print("\nSpectral closure test (synth/train power ratio per shell):")
+    print("comp | " + " ".join(f"s{s:<5d}" for s in range(6)))
+    for c, comp in enumerate(["xx", "yy", "zz", "xy", "xz", "yz"]):
+        P_tr = mean_periodogram(x, d.z_train[:, :, c:c + 1], w, L, N_FREQ)
+        P_sy = mean_periodogram(x, z_synth[:40, :, c:c + 1], w, L, N_FREQ)
+        _, S_tr, _ = radial_profile(P_tr, N_FREQ)
+        _, S_sy, _ = radial_profile(P_sy, N_FREQ)
+        print(f"{comp:>4} | " + " ".join(f"{S_sy[s] / S_tr[s]:6.2f}" for s in range(6)))
+    _, _, _, _, m = variogram_report(d.z_train, d.z_val, z_synth, d.barycenters, out_dir)
 
     comps = ["xx", "yy", "zz", "xy", "xz", "yz"]
     print("\nVariogram RMSE (lower = better):")
-    for c, name in enumerate(comps):
-        print(f"  {name}: synth vs val = {m['rmse_synth_vs_val'][c]:.4f} | "
+    for c, comp in enumerate(comps):
+        print(f"  {comp}: synth vs val = {m['rmse_synth_vs_val'][c]:.4f} | "
               f"train vs val (noise floor) = {m['rmse_train_vs_val'][c]:.4f} | "
               f"var synth = {m['var_synth'][c]:.3f}, var val = {m['var_val'][c]:.3f}")
-
-    print(f"\nFull validation plot saved to: {plot_dir}/validation_variograms.png")
+        
+    print("std of per-sample spatial mean, val  :", np.round(d.z_val.mean(axis=1).std(axis=0), 2))
+    print("std of per-sample spatial mean, synth:", np.round(z_synth.mean(axis=1).std(axis=0), 2))
+    print("std of per-sample spatial mean, train:", np.round(d.z_train.mean(axis=1).std(axis=0), 2))
+    print(f"\nFull validation plot saved to: {out_dir}/validation_variograms.png")
 
 if __name__ == "__main__":
     main()

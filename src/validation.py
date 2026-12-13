@@ -79,18 +79,18 @@ def variogram_report(z_train, z_val, z_synth, barycenters, plot_dir=None,
     g_sy_mean = g_sy.mean(axis=0)
     # fair band: average groups of S_val realizations (same ensemble size as validation)
     n_val = len(z_val)
-    n_groups = len(g_sy) // n_val
-    if n_groups >= 2:
-        g_groups = g_sy[: n_groups * n_val].reshape(n_groups, n_val, *g_sy.shape[1:]).mean(axis=1)
-    else:
-        g_groups = g_sy
-    lo, hi = np.nanpercentile(g_groups, [5, 95], axis=0)
+    rng_b = np.random.default_rng(0)
+    boot = np.stack([g_sy[rng_b.integers(0, len(g_sy), n_val)].mean(axis=0)
+                     for _ in range(500)])
+    lo, hi = np.nanpercentile(boot, [5, 95], axis=0)
     rmse = lambda a, b: np.sqrt(np.nanmean((a - b) ** 2, axis=0))
     metrics = {
         "rmse_synth_vs_val": rmse(g_sy_mean, g_va),
         "rmse_train_vs_val": rmse(g_tr, g_va),          # noise floor level
+        "rmse_synth_vs_train": rmse(g_sy_mean, g_tr),
         "var_synth": z_synth.var(axis=1).mean(axis=0),  # mean variance per realization (should be ~1)
         "var_val": z_val.var(axis=1).mean(axis=0),
+        
     }
 
     if plot_dir:
