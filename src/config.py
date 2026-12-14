@@ -35,3 +35,10 @@ def dataset_from_args():
     p = argparse.ArgumentParser()
     p.add_argument("dataset", nargs="?", default=DEFAULT, choices=list(DATASETS))
     return p.parse_args().dataset
+
+def run_args():
+    p = argparse.ArgumentParser()
+    p.add_argument("dataset", nargs="?", default=DEFAULT, choices=list(DATASETS))
+    p.add_argument("--seed", type=int, default=42)
+    a = p.parse_args()
+    return a.dataset, a.seed

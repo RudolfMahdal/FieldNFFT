@@ -68,7 +68,7 @@ def generate_ensemble(x_shifted, specs, n_real=20, seed=1000, L_matrix=None):
 
 
 def variogram_report(z_train, z_val, z_synth, barycenters, plot_dir=None,
-                     num_bins=25, num_pairs=200_000):
+                     num_bins=25, num_pairs=200_000, tag="", title=None):
     i, j, d = make_pairs(barycenters, num_pairs)
     bins = make_bins(d, num_bins)
     centers = 0.5 * (bins[:-1] + bins[1:])
@@ -111,9 +111,13 @@ def variogram_report(z_train, z_val, z_synth, barycenters, plot_dir=None,
                 
         fig.supxlabel("Distance [m]")
         fig.supylabel(r"Semivariance $\gamma(h)$")
+
+        if title:
+            fig.suptitle(title)
         fig.tight_layout()
         
-        fig.savefig(os.path.join(plot_dir, "validation_variograms.png"), dpi=150)
+        fig.savefig(os.path.join(plot_dir, f"validation_variograms{tag}.png"), dpi=150)
         plt.close(fig)
         
     return centers, g_tr, g_va, g_sy, metrics
+

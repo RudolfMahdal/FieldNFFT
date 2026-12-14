@@ -7,11 +7,11 @@ from src.validation import (generate_ensemble, variogram_report,
                             make_pairs, make_bins, empirical_variogram)
 
 def main():
-    from src.config import SCHEMA, GROUP, zarr_url, plot_dir, dataset_from_args
-    name = dataset_from_args()
+    from src.config import SCHEMA, GROUP, zarr_url, plot_dir, run_args
+    name, SEED = run_args()
     out_dir = plot_dir(name, "validation")
     ZARR_URL = zarr_url(name)
-    N_FREQ, N_REAL, VAL_FRACTION, SEED = 64, 200, 0.3, 42
+    N_FREQ, N_REAL, VAL_FRACTION = 64, 200, 0.3
 
     print(f"Loading data from {ZARR_URL}...")
     d = load_split_data(ZARR_URL, SCHEMA, GROUP, VAL_FRACTION, SEED)
@@ -57,7 +57,8 @@ def main():
         _, S_tr, _ = radial_profile(P_tr, N_FREQ)
         _, S_sy, _ = radial_profile(P_sy, N_FREQ)
         print(f"{comp:>4} | " + " ".join(f"{S_sy[s] / S_tr[s]:6.2f}" for s in range(6)))
-    _, _, _, _, m = variogram_report(d.z_train, d.z_val, z_synth, d.barycenters, out_dir)
+    _, _, _, _, m = variogram_report(d.z_train, d.z_val, z_synth, d.barycenters, out_dir,
+                                 tag=f"_seed{SEED}", title=f"{name}, split seed {SEED}")
 
     comps = ["xx", "yy", "zz", "xy", "xz", "yz"]
     print("\nVariogram RMSE (lower = better):")
@@ -69,7 +70,7 @@ def main():
     print("std of per-sample spatial mean, val  :", np.round(d.z_val.mean(axis=1).std(axis=0), 2))
     print("std of per-sample spatial mean, synth:", np.round(z_synth.mean(axis=1).std(axis=0), 2))
     print("std of per-sample spatial mean, train:", np.round(d.z_train.mean(axis=1).std(axis=0), 2))
-    print(f"\nFull validation plot saved to: {out_dir}/validation_variograms.png")
+    print(f"\nFull validation plot saved to: {out_dir}/validation_variograms_seed{SEED}.png")
 
 if __name__ == "__main__":
     main()
